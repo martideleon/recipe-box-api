@@ -93,6 +93,28 @@ def create_recipe():
     ).fetchone()
     return jsonify(recipe_to_dict(row)), 201
 
+@app.post("/register")
+def register():
+    data = request.get_json(silent=True)
+    if not data or not data.get("username") or not data.get("password"):
+        return jsonify({"error": "username and password are required"}), 400
+    db = get_db()
+
+    hashed_password = hash_password(data["password"])
+    
+    try:
+        cur = db.execute(
+            "INSERT INTO users (username, password_hash) VALUES (?, ?)",
+            (data["username"], hashed_password),
+        )
+        db.commit()
+    except sqlite3.IntegrityError:
+        return jsonify({"error": "a user with that username already exists"}), 409
+    row = db.execute(
+        "SELECT * FROM users WHERE id = ?", (cur.lastrowid,)
+    ).fetchone()
+    return jsonify({"id": row["id"], "username": row["username"]}), 201
+
 
 @app.patch("/recipes/<int:recipe_id>")
 def update_recipe(recipe_id):
