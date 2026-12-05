@@ -51,6 +51,18 @@ def verify_password(stored_hash: str, candidate_password: str) -> bool:
 def hello():
     return jsonify({"message": "Recipe Box API", "recipes": "/recipes"})
 
+@app.post("/login")
+def login():
+    data = request.get_json(silent=True)
+    if not data or not data.get("username") or not data.get("password"):
+        return jsonify({"error": "username and password are required"}), 400
+    db = get_db()
+    row = db.execute(
+        "SELECT * FROM users WHERE username = ?", (data["username"],)
+    ).fetchone()
+    if row is None or not check_password_hash(row["password_hash"], data["password"]):
+        return jsonify({"error": "invalid username or password"}), 401
+    return jsonify({"id": row["id"], "username": row["username"]}), 200
 
 @app.get("/recipes")
 def list_recipes():
