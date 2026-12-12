@@ -46,7 +46,7 @@ def recipe_to_dict(row):
         "ingredients": row["ingredients"],
         "instructions": row["instructions"],
         "is_public": bool(row["is_public"]),
-        "owner_id": row[owner_id]
+        "owner_id": row["owner_id"]
     }
 
 def hash_password(plain_password: str) -> str:
@@ -74,7 +74,7 @@ def login():
         return jsonify({"error": "invalid username or password"}), 401
 
     user_id = row["id"]
-    payload = {"sub": str(user_id), "exp": datetime.now(timezone.utc) + timedelta(hours=1)}
+    payload = {"sub": str(user_id), "role": str(row["role"]), "exp": datetime.now(timezone.utc) + timedelta(hours=1)}
 
     token = jwt.encode(payload, JWT_SECRET, algorithm="HS256")
     return jsonify({
@@ -182,6 +182,7 @@ def update_recipe(recipe_id):
         return jsonify({"error": "invalid token"}), 401
 
     user_id = payload.get("sub")
+    role = payload.get("role")
     if user_id is None:
         return jsonify({"error": "token missing sub claim"}), 401
     
@@ -189,10 +190,14 @@ def update_recipe(recipe_id):
     row = db.execute(
         "SELECT * FROM recipes WHERE id = ?", (recipe_id,)
     ).fetchone()
-
     if row is None:
         return jsonify({"error": "recipe not found"}), 404
-    if row["owner_id"] != user_id:
+    
+    owner_id = row["owner_id"]
+    is_owner = str(owner_id) == str(user_id)
+    is_admin = role == 'admin'
+
+    if not (is_owner or is_admin):
         return jsonify({"error": "you do not own this recipe"}), 403
 
     data = request.get_json(silent=True)
@@ -240,14 +245,22 @@ def delete_recipe(recipe_id):
         return jsonify({"error": "invalid token"}), 401
 
     user_id = payload.get("sub")
+    role = payload.get("role")
     if user_id is None:
         return jsonify({"error": "token missing sub claim"}), 401
 
+
     db = get_db()
+   
     row_check = db.execute("SELECT owner_id FROM recipes WHERE id = ?", (recipe_id,)).fetchone()
     if row_check is None:
         return jsonify({"error": "recipe not found"}), 404
-    if row_check["owner_id"] != user_id:
+    
+    owner_id = row_check["owner_id"]
+    is_admin = role == "admin"
+    is_owner = (str(owner_id) == str(user_id))
+
+    if not (is_admin or is_owner):
         return jsonify({"error": "this recipe is not yours to erase"}), 403
 
     
