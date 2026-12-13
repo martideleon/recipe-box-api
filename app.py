@@ -14,6 +14,7 @@ from werkzeug.security import generate_password_hash, check_password_hash
 from datetime import datetime, timedelta, timezone
 import jwt
 from dotenv import load_dotenv
+from functools import wraps
 
 load_dotenv()
 
@@ -56,6 +57,42 @@ def hash_password(plain_password: str) -> str:
 def verify_password(stored_hash: str, candidate_password: str) -> bool:
     return check_password_hash(stored_hash, candidate_password)
 
+def owner_or_admin_required(f):
+    @wraps(f)
+    def wrapper(recipe_id, *args, **kwargs):
+        auth_header = request.headers.get("Authorization","")
+        if not auth_header.startswith("Bearer "):
+            return jsonify({"error": "missing or invalid Authorization header"}), 401
+
+        token = auth_header.removeprefix("Bearer ").strip()
+
+        try:
+            payload = jwt.decode(token, JWT_SECRET, algorithms=[JWT_ALGORITHM])
+        except jwt.InvalidTokenError:
+            return jsonify({"error": "invalid token"}), 401
+        
+        user_id = payload.get("sub")
+        role = payload.get("role")
+        if user_id is None:
+            return jsonify({"error": "token missing sub claim"}), 401
+        
+        db = get_db()
+        row = db.execute(
+            "SELECT * FROM recipes WHERE id = ?", (recipe_id,)).fetchone()
+        if row is None:
+            return jsonify({"error": "recipe not found"}), 404
+        
+        owner_id = row["owner_id"]
+        is_owner = str(owner_id) == str(user_id)
+        is_admin = role == 'admin'
+    
+        if not (is_owner or is_admin):
+            return jsonify({"error": "you do not own this recipe"}), 403
+
+        # checks passed - call and return original route
+        return f(recipe_id, *args, **kwargs)
+    
+    return wrapper
 
 @app.get("/")
 def hello():
@@ -169,37 +206,8 @@ def register():
 
 
 @app.patch("/recipes/<int:recipe_id>")
+@owner_or_admin_required
 def update_recipe(recipe_id):
-    auth_header = request.headers.get("Authorization", "")
-    if not auth_header.startswith("Bearer "):
-        return jsonify({"error": "missing or invalid Authorization header"}), 401
-
-    token = auth_header.removeprefix("Bearer ").strip()
-
-    try:
-        payload = jwt.decode(token, JWT_SECRET, algorithms=[JWT_ALGORITHM])
-    except jwt.InvalidTokenError:
-        return jsonify({"error": "invalid token"}), 401
-
-    user_id = payload.get("sub")
-    role = payload.get("role")
-    if user_id is None:
-        return jsonify({"error": "token missing sub claim"}), 401
-    
-    db = get_db()
-    row = db.execute(
-        "SELECT * FROM recipes WHERE id = ?", (recipe_id,)
-    ).fetchone()
-    if row is None:
-        return jsonify({"error": "recipe not found"}), 404
-    
-    owner_id = row["owner_id"]
-    is_owner = str(owner_id) == str(user_id)
-    is_admin = role == 'admin'
-
-    if not (is_owner or is_admin):
-        return jsonify({"error": "you do not own this recipe"}), 403
-
     data = request.get_json(silent=True)
     if not data:
         return jsonify({"error": "a JSON body is required"}), 400
@@ -214,6 +222,8 @@ def update_recipe(recipe_id):
     if not fields:
         return jsonify({"error": "nothing to update"}), 400
     values.append(recipe_id)
+
+    db = get_db()
     
   
     try:
@@ -232,37 +242,9 @@ def update_recipe(recipe_id):
 
 
 @app.delete("/recipes/<int:recipe_id>")
-def delete_recipe(recipe_id):
-    auth_header = request.headers.get("Authorization", "")
-    if not auth_header.startswith("Bearer "):
-        return jsonify({"error": "missing or invalid Authorization header"}), 401
-
-    token = auth_header.removeprefix("Bearer ").strip()
-
-    try:
-        payload = jwt.decode(token, JWT_SECRET, algorithms=[JWT_ALGORITHM])
-    except jwt.InvalidTokenError:
-        return jsonify({"error": "invalid token"}), 401
-
-    user_id = payload.get("sub")
-    role = payload.get("role")
-    if user_id is None:
-        return jsonify({"error": "token missing sub claim"}), 401
-
-
+@owner_or_admin_required
+def delete_recipe(recipe_id):    
     db = get_db()
-   
-    row_check = db.execute("SELECT owner_id FROM recipes WHERE id = ?", (recipe_id,)).fetchone()
-    if row_check is None:
-        return jsonify({"error": "recipe not found"}), 404
-    
-    owner_id = row_check["owner_id"]
-    is_admin = role == "admin"
-    is_owner = (str(owner_id) == str(user_id))
-
-    if not (is_admin or is_owner):
-        return jsonify({"error": "this recipe is not yours to erase"}), 403
-
     
     cur = db.execute("DELETE FROM recipes WHERE id = ?", (recipe_id,))
     db.commit()
