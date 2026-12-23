@@ -9,26 +9,29 @@ import sqlite3
 import os
 import jwt
 
-from flask import Flask, g, jsonify, request
+from flask import Flask, g, jsonify, request, current_app
 from werkzeug.security import generate_password_hash, check_password_hash
 from datetime import datetime, timedelta, timezone
 import jwt
 from dotenv import load_dotenv
 from functools import wraps
+from .config import DevelopmentConfig, TestingConfig, ProductionConfig
 
 load_dotenv()
-
-DATABASE = "recipes.db"
-JWT_SECRET = os.environ.get("JWT_SECRET")
-JWT_ALGORITHM = "HS256"
+config_map = {
+    "development": DevelopmentConfig,
+    "testing": TestingConfig,
+    "production": ProductionConfig,
+}
 
 def create_app(config_name):
     app = Flask(__name__)
+    app.config.from_object(config_map[config_name])
 
 
     def get_db():
         if "db" not in g:
-            g.db = sqlite3.connect(DATABASE)
+            g.db = sqlite3.connect(current_app.config["DATABASE"])
             g.db.row_factory = sqlite3.Row
             g.db.execute("PRAGMA foreign_keys = ON")
         return g.db
@@ -68,7 +71,7 @@ def create_app(config_name):
             token = auth_header.removeprefix("Bearer ").strip()
 
             try:
-                payload = jwt.decode(token, JWT_SECRET, algorithms=[JWT_ALGORITHM])
+                payload = jwt.decode(token, current_app.config["JWT_SECRET"], algorithms=[current_app.config["JWT_ALGORITHM"]])
             except jwt.InvalidTokenError:
                 return jsonify({"error": "invalid token"}), 401
             
@@ -114,7 +117,7 @@ def create_app(config_name):
         user_id = row["id"]
         payload = {"sub": str(user_id), "role": str(row["role"]), "exp": datetime.now(timezone.utc) + timedelta(hours=1)}
 
-        token = jwt.encode(payload, JWT_SECRET, algorithm="HS256")
+        token = jwt.encode(payload, current_app.config["JWT_SECRET"], algorithm="HS256")
         return jsonify({
             "token": token,
             "user": {
