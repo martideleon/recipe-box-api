@@ -12,7 +12,6 @@ import jwt
 from flask import Flask, g, jsonify, request, current_app
 from werkzeug.security import generate_password_hash, check_password_hash
 from datetime import datetime, timedelta, timezone
-import jwt
 from dotenv import load_dotenv
 from functools import wraps
 from .config import DevelopmentConfig, TestingConfig, ProductionConfig
@@ -27,6 +26,10 @@ config_map = {
 def create_app(config_name):
     app = Flask(__name__)
     app.config.from_object(config_map[config_name])
+    from app.routes.recipes import recipes_bp
+    from app.routes.auth import auth_bp
+    app.register_blueprint(recipes_bp, url_prefix="/recipes")
+    app.register_blueprint(auth_bp, url_prefix="")
 
 
     def get_db():
@@ -126,21 +129,6 @@ def create_app(config_name):
             },
                 }), 200
 
-    @app.get("/recipes")
-    def list_recipes():
-        rows = get_db().execute("SELECT * FROM recipes ORDER BY id").fetchall()
-        return jsonify([recipe_to_dict(r) for r in rows])
-
-
-    @app.get("/recipes/<int:recipe_id>")
-    def get_recipe(recipe_id):
-        row = get_db().execute(
-            "SELECT * FROM recipes WHERE id = ?", (recipe_id,)
-        ).fetchone()
-        if row is None:
-            return jsonify({"error": "recipe not found"}), 404
-        return jsonify(recipe_to_dict(row))
-
 
     @app.post("/recipes")
     def create_recipe():
@@ -149,6 +137,9 @@ def create_app(config_name):
             return jsonify({"error": "missing or invalid Authorization header"}), 401
 
         token = auth_header.removeprefix("Bearer ").strip()
+
+        JWT_SECRET=current_app.config["JWT_SECRET"]
+        JWT_ALGORITHM=current_app.config["JWT_ALGORITHM"]
 
         try:
             payload = jwt.decode(token, JWT_SECRET, algorithms=[JWT_ALGORITHM])
