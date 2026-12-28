@@ -33,6 +33,8 @@ curl -X DELETE http://127.0.0.1:5000/recipes/1
 | POST | /recipes | 201 | 400 bad body · 409 duplicate title |
 | PATCH | /recipes/&lt;id&gt; | 200 | 400 · 404 · 409 |
 | DELETE | /recipes/&lt;id&gt; | 204 | 404 |
+| GET    | /recipes/mine  | 200     | 401 unauthenticated |
+
 
 `is_public` is stored on every recipe but nothing enforces it yet - by the end
 of Unit 3, private recipes will only be visible to their owners.

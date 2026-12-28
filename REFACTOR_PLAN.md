@@ -16,7 +16,7 @@ recipe-box/
     recipes/             # everything about recipes
       routes.py          # /recipes endpoints (list, add, edit, delete)
       services.py        # recipe-specific logic (ownership checks, etc.)
-      data.py            # DB access for recipes (queries, inserts, updates)
+      data.py            # DB acce  s for recipes (queries, inserts, updates)
 
   wsgi.py                # entry point to run the app (`flask run` will use this)
   app.py                 # your current single-file app, for now (before refactor)

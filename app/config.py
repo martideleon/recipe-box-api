@@ -15,6 +15,7 @@ class DevelopmentConfig(Config):
 
 class TestingConfig(Config):
     DEBUG = False             # usually off; db may change later
+    DATABASE = "test_recipes.db"
 
 class ProductionConfig(Config):
     DEBUG = False             # stays off in prod
