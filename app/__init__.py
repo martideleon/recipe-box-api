@@ -18,6 +18,8 @@ from functools import wraps
 from .config import DevelopmentConfig, TestingConfig, ProductionConfig
 from app.db import init_db
 from app.middleware import owner_or_admin_required
+from app.extensions import db
+
 
 load_dotenv()
 config_map = {
@@ -37,6 +39,10 @@ def create_app(config_name):
 
     # ensure tables exist
     init_db(app)
+
+    db.init_app(app)
+    
+    from . import models_orm
 
     return app
 

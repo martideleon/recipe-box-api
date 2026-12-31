@@ -1,30 +1,21 @@
 import sqlite3
 from flask import current_app
+from app.models_orm import Recipe
 
 def get_all_recipes():
-    conn = sqlite3.connect(current_app.config["DATABASE"])
-    conn.row_factory = sqlite3.Row
-    cursor = conn.cursor()
-    rows = cursor.execute(
-    "SELECT * FROM recipes").fetchall()
-    conn.close()
+    rows = Recipe.query.all()
     return rows
 
-def recipe_to_dict(row):
+def recipe_to_dict(recipe):
         return {
-            "id": row["id"],
-            "title": row["title"],
-            "ingredients": row["ingredients"],
-            "instructions": row["instructions"],
-            "is_public": bool(row["is_public"]),
-            "owner_id": row["owner_id"]
+            "id": recipe.id,
+            "title": recipe.title,
+            "ingredients": recipe.ingredients,
+            "instructions": recipe.instructions,
+            "is_public": recipe.is_public,
+            "owner_id": recipe.owner_id
         }
 
 def get_recipe_by_id(recipe_id):
-    conn = sqlite3.connect(current_app.config["DATABASE"])
-    conn.row_factory = sqlite3.Row
-    cursor = conn.cursor()
-    row = cursor.execute(
-    "SELECT * FROM recipes WHERE id = ?", (recipe_id,)).fetchone()
-    conn.close()
+    row = Recipe.query.filter_by(id=recipe_id).first()
     return row
