@@ -1,5 +1,5 @@
 from flask import current_app
-from app.models_orm import Recipe
+from app.models_orm import Recipe, User
 from app.extensions import db
 from sqlalchemy.exc import IntegrityError
 
@@ -14,7 +14,7 @@ def recipe_to_dict(recipe):
             "ingredients": recipe.ingredients,
             "instructions": recipe.instructions,
             "is_public": recipe.is_public,
-            "owner_id": recipe.owner_id
+            "user_id": recipe.user_id
         }
 
 def get_recipe_by_id(recipe_id):
@@ -22,7 +22,8 @@ def get_recipe_by_id(recipe_id):
     return row
 
 def get_my_recipes(user_id):
-    rows = Recipe.query.filter_by(owner_id=user_id).all()
+    user = User.query.get(user_id)
+    rows = user.recipes
     return rows
 
 def create_recipe(user_id, data):
@@ -31,7 +32,7 @@ def create_recipe(user_id, data):
         ingredients=data["ingredients"],
         instructions=data.get("instructions", ""),
         is_public=data.get("is_public", True),
-        owner_id=user_id,
+        user_id=user_id,
     )
     db.session.add(recipe)
     try:
