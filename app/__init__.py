@@ -14,12 +14,14 @@ from app.services.auth_service import hash_password, verify_password
 from datetime import datetime, timedelta, timezone
 from dotenv import load_dotenv
 from functools import wraps
+load_dotenv()
+
 from .config import DevelopmentConfig, TestingConfig, ProductionConfig
 from app.middleware import owner_or_admin_required
-from app.extensions import db
+from app.extensions import db, migrate
 
 
-load_dotenv()
+
 config_map = {
     "development": DevelopmentConfig,
     "testing": TestingConfig,
@@ -36,6 +38,7 @@ def create_app(config_name):
     app.register_blueprint(auth_bp, url_prefix="")
 
     db.init_app(app)
+    migrate.init_app(app, db)
     
     from . import models_orm
 

@@ -13,6 +13,7 @@ def recipe_to_dict(recipe):
             "title": recipe.title,
             "ingredients": recipe.ingredients,
             "instructions": recipe.instructions,
+            "cook_time": recipe.cook_time,
             "is_public": recipe.is_public,
             "user_id": recipe.user_id
         }
