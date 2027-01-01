@@ -1,5 +1,5 @@
-from app.models import recipe_to_dict, get_recipe_by_id, get_all_recipes
-import sqlite3
+from app.models import recipe_to_dict, get_recipe_by_id, get_all_recipes, get_my_recipes as get_my_recipes_service, create_recipe as create_recipe_sv, delete_recipe as delete_recipe_sv, update_recipe as update_recipe_sv
+from app.models_orm import Recipe
 
 def get_recipe_detail(recipe_id):
     row = get_recipe_by_id(recipe_id)
@@ -7,52 +7,27 @@ def get_recipe_detail(recipe_id):
         return None
     return recipe_to_dict(row)
 
-def get_my_recipes(db, user_id):
-    recipes = db.execute("SELECT * FROM recipes WHERE owner_id = ?", (user_id)).fetchall()
+def get_my_recipes(user_id):
+    recipes = get_my_recipes_service(user_id)
     return [recipe_to_dict(recipe) for recipe in recipes]
 
 def list_all_recipes():
     rows = get_all_recipes()
     return [recipe_to_dict(row) for row in rows]
 
-def delete_recipe(db, recipe_id):
-    cur = db.execute("DELETE FROM recipes WHERE id = ?", (recipe_id,))
-    db.commit()
-    # True if one or more rows deleted, False if zero
-    return cur.rowcount > 0
+def delete_recipe(recipe_id):
+    del_result = delete_recipe_sv(recipe_id)
+    return del_result
 
-def create_recipe(db, user_id, data):
-    try:
-        cur = db.execute(
-            "INSERT INTO recipes (title, ingredients, instructions, is_public, owner_id)"
-            " VALUES (?, ?, ?, ?, ?)",
-            (
-                data["title"],
-                data["ingredients"],
-                data.get("instructions", ""),
-                1 if data.get("is_public", True) else 0,
-                user_id
-            ),
-        )
-        db.commit()
-    except sqlite3.IntegrityError:
+def create_recipe(user_id, data):
+    new_recipe = create_recipe_sv(user_id, data)
+    if new_recipe == None:
         return None
-    new_recipe = db.execute(
-            "SELECT * FROM recipes WHERE id = ?", (cur.lastrowid,)
-        ).fetchone()
     return recipe_to_dict(new_recipe)
 
-def update_recipe(db, recipe_id, fields, values):
-    try:
-        cur = db.execute(
-            f"UPDATE recipes SET {', '.join(fields)} WHERE id = ?", values
-        )
-        db.commit()
-    except sqlite3.IntegrityError:
-        return None
-    
-    updated_row = db.execute(
-        "SELECT * FROM recipes WHERE id = ?", (recipe_id,)
-    ).fetchone()
-    return recipe_to_dict(updated_row)
+def update_recipe(recipe_id, data):
+    updated_row, error = update_recipe_sv(recipe_id, data)
+    if updated_row == None:
+        return None, error
+    return recipe_to_dict(updated_row), None
     

@@ -1,7 +1,8 @@
-from app.db import get_db
 import jwt
 from functools import wraps
 from flask import jsonify, request, current_app, g
+from app.models_orm import Recipe
+
 
 def owner_or_admin_required(f):
     @wraps(f)
@@ -22,13 +23,11 @@ def owner_or_admin_required(f):
         if user_id is None:
             return jsonify({"error": "token missing sub claim"}), 401
         
-        db = get_db()
-        row = db.execute(
-            "SELECT * FROM recipes WHERE id = ?", (recipe_id,)).fetchone()
+        row = Recipe.query.filter_by(id=recipe_id).first()
         if row is None:
             return jsonify({"error": "recipe not found"}), 404
         
-        owner_id = row["owner_id"]
+        owner_id = row.owner_id
         is_owner = str(owner_id) == str(user_id)
         is_admin = role == 'admin'
     

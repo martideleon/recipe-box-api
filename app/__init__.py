@@ -5,7 +5,6 @@ and it trusts everyone. There is no authentication and no authorization yet.
 That is the point: you will add both, lesson by lesson, in Units 2 and 3.
 """
 
-import sqlite3
 import os
 import jwt
 
@@ -16,7 +15,6 @@ from datetime import datetime, timedelta, timezone
 from dotenv import load_dotenv
 from functools import wraps
 from .config import DevelopmentConfig, TestingConfig, ProductionConfig
-from app.db import init_db
 from app.middleware import owner_or_admin_required
 from app.extensions import db
 
@@ -36,9 +34,6 @@ def create_app(config_name):
     from app.routes.auth import auth_bp
     app.register_blueprint(recipes_bp, url_prefix="/recipes")
     app.register_blueprint(auth_bp, url_prefix="")
-
-    # ensure tables exist
-    init_db(app)
 
     db.init_app(app)
     
